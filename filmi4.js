@@ -48,7 +48,7 @@ Thank You for Smoking||2005|92|k|0|0427944|7.6|Aaron Eckhart, Maria Bello, Camer
 Ko je Harry srečal Sally|When Harry Met Sally...|1989|95|kt|0|0098635|7.6|Billy Crystal, Meg Ryan|Ali sta moški in ženska lahko samo prijatelja? Harry in Sally preverjata dvanajst let.
 Dazed and Confused||1993|102|k|0|0106677|7.6|Jason London, Matthew McConaughey, Ben Affleck|Zadnji šolski dan leta 1976 in noč, ki sledi.
 Christmas Vacation||1989|97|k|0|0097958|7.6|Chevy Chase, Beverly D'Angelo, Randy Quaid|Clark Griswold želi popoln družinski božič, vse pa gre narobe.
-Goli v sedlu|The Naked Gun|1988|85|k|0|0095705|7.6|Leslie Nielsen, Priscilla Presley, O. J. Simpson|Nerodni policist Frank Drebin varuje angleško kraljico.
+Gola pištola|The Naked Gun|1988|85|k|0|0095705|7.6|Leslie Nielsen, Priscilla Presley, O. J. Simpson|Nerodni policist Frank Drebin varuje angleško kraljico.
 Planes, Trains & Automobiles||1987|93|k|0|0093748|7.6|Steve Martin, John Candy|Poslovnež se skuša domov prebiti z najbolj nadležnim sopotnikom na svetu.
 My Cousin Vinny||1992|120|k|0|0104952|7.6|Joe Pesci, Marisa Tomei, Ralph Macchio|Neizkušen odvetnik iz New Yorka brani bratranca, po krivem obtoženega umora.
 Love, Simon||2018|110|kt|0|5164432|7.6|Nick Robinson, Jennifer Garner, Josh Duhamel|Najstnik skriva, da je gej, nekdo na šoli pa odkrije njegova sporočila.
@@ -77,7 +77,7 @@ The Fisher King||1991|137|kt|0|0101889|7.5|Robin Williams, Jeff Bridges, Mercede
 Midnight Run||1988|126|kp|0|0095631|7.5|Robert De Niro, Charles Grodin|Lovec na glave mora čez vso Ameriko spraviti zgovornega računovodjo.
 Frances Ha||2012|86|kt|0|2347569|7.5|Greta Gerwig, Mickey Sumner, Adam Driver|Plesalka v New Yorku išče stanovanje, službo in samo sebe.
 Juno||2007|96|kt|0|0467406|7.4|Elliot Page, Michael Cera, Jennifer Garner|Duhovita najstnica nepričakovano zanosi in izbira starše za otroka.
-Nora, zmešana ljubezen|Crazy, Stupid, Love.|2011|118|kt|0|1570728|7.4|Steve Carell, Ryan Gosling, Emma Stone|Ločenega očeta osvajanja uči največji zapeljivec v baru.
+Crazy, Stupid, Love.||2011|118|kt|0|1570728|7.4|Steve Carell, Ryan Gosling, Emma Stone|Ločenega očeta osvajanja uči največji zapeljivec v baru.
 Terminal|The Terminal|2004|128|kt|0|0362227|7.4|Tom Hanks, Catherine Zeta-Jones, Stanley Tucci|Potnik brez veljavnega potnega lista se ustali kar na letališču.
 Nazaj v prihodnost III|Back to the Future Part III|1990|118|kf|1|0099088|7.4|Michael J. Fox, Christopher Lloyd|Marty gre po Doca na Divji zahod leta 1885.
 Up in the Air||2009|109|kt|0|1193138|7.4|George Clooney, Vera Farmiga, Anna Kendrick|Moški, ki poklicno odpušča ljudi, živi na letalih in zbira milje.
