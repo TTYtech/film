@@ -1,11 +1,11 @@
 {
 /* Soba v živo: telefoni si prek javnih posrednikov (MQTT in ntfy.sh) izmenjujejo šifrirana sporočila; ključ je koda sobe. */
 const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MV=window.MV||5,NTFY=window.NTFY||'https://ntfy.sh/';
-const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-2',VER='2';
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-3',VER='3';
 const GN=[['','Vse po malem'],['a','Animirani'],['k','Komedija'],['p','Akcija in pustolovščina'],['f','Fantazija in ZF'],['t','Triler in drama'],['s','Slovenski']];
 const LN=[[0,'Ni pomembno'],[100,'Do 100 min'],[130,'Do 130 min']],KN=[[0,'Odrasli'],[1,'Tudi otroci']],CN=[[12,'12'],[20,'20'],[30,'30']];
 /* iz iste serije pride v izbor najprej en sam film */
-const SERIES=/^(Kung Fu Panda|Avtomobili|Shrek|Obuti maček|Kako izuriti|Ledena doba|Madagaskar|Svet igrač|Neverjetni|Vrvež|Jaz, baraba|Sam doma|Harry Potter|Paddington|Jumanji|Nazaj v prihodnost|Jurski|Indiana|Misija|Gremo mi|Vaiana|Zootropolis|Ledeno kraljestvo|Ježek Sonic|Spider-Man|Maščevalci|Gospodar prstanov|Dune|Karate Kid)/;
+const SERIES=/^(Kung Fu Panda|Avtomobili|Shrek|Obuti maček|Kako izuriti|Ledena doba|Madagaskar|Svet igrač|Neverjetni|Vrvež|Jaz, baraba|Sam doma|Harry Potter|Paddington|Jumanji|Nazaj v prihodnost|Jurski|Indiana|Misija|Gremo mi|Vaiana|Zootropolis|Ledeno kraljestvo|Ježek Sonic|Spider-Man|Maščevalci|Gospodar prstanov|Dune|Karate Kid|Boter|Vojna zvezd|Ubila bom Billa|Iztrebljevalec|Hobit|Pred (?:son|pol)|Tri barve)/;
 /* naslov članka na Wikipediji, kadar ga stran ne najde sama */
 const WIKI=window.WIKI||{};
 const $=i=>document.getElementById(i),all=(q,f)=>document.querySelectorAll(q).forEach(f),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -21,7 +21,7 @@ const rdRoom=r=>{if(!/^[A-HJ-NP-Z2-9]{5}$/.test(r))return null;let n=0;for(let i
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(),16777619);h^=h>>>15;h=Math.imul(h,2246822519);return(h^h>>>13)>>>0};
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 function deck(room){const f=rdRoom(room),p=pool(f),r=rng(hash(room));for(let i=p.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
-  const seen={},a=[],b=[];for(const i of p){const k=(FILMS[i][0].match(SERIES)||[i])[0];(seen[k]?b:a).push(i);seen[k]=1}return a.concat(b).slice(0,CN[f[3]][0])}
+  const seen={},a=[],b=[];for(const i of p){const k=(FILMS[i][0].match(SERIES)||[i])[0];(seen[k]?b:a).push(i);seen[k]=1}/* risanke: brez izbrane zvrsti Animirani največ petina izbora, z otroki polovica */const L=a.concat(b),n=CN[f[3]][0],an=i=>FILMS[i][4].includes('a'),y=L.filter(i=>!an(i));let c=f[0]&1?n:Math.max(Math.floor(n*(f[2]?.5:.2)),n-y.length);return L.filter(i=>!an(i)||c-->0).slice(0,n)}
 /* glasovi: en bit na film, 5 bitov veto, ostalo kontrola */
 const bits=n=>{const c=Math.ceil((n+10)/5);return[c,c*5-n-5]},chk=(room,v,k)=>BigInt(hash(room+':'+v.toString(36))&(1<<k)-1);
 function enc(room,votes,veto){const n=votes.length,[c,k]=bits(n);let v=BigInt(veto+1)<<BigInt(n);votes.forEach((x,i)=>{if(x)v|=1n<<BigInt(i)});v|=chk(room,v,k)<<BigInt(n+5);let s='';for(let i=0;i<c;i++){s+=AB[Number(v&31n)];v>>=5n}return s}
