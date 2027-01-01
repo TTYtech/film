@@ -1,0 +1,155 @@
+{
+/* Soba v živo: telefoni si prek dveh javnih posrednikov MQTT izmenjujejo šifrirana sporočila; ključ je koda sobe. */
+const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MV=window.MV||5;
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-2',VER='2';
+const GN=[['','Vse po malem'],['a','Animirani'],['k','Komedija'],['p','Akcija in pustolovščina'],['f','Fantazija in ZF'],['t','Triler in drama'],['s','Slovenski']];
+const LN=[[0,'Ni pomembno'],[100,'Do 100 min'],[130,'Do 130 min']],KN=[[0,'Odrasli'],[1,'Tudi otroci']],CN=[[12,'12'],[20,'20'],[30,'30']];
+/* iz iste serije pride v izbor najprej en sam film */
+const SERIES=/^(Kung Fu Panda|Avtomobili|Shrek|Obuti maček|Kako izuriti|Ledena doba|Madagaskar|Svet igrač|Neverjetni|Vrvež|Jaz, baraba|Sam doma|Harry Potter|Paddington|Jumanji|Nazaj v prihodnost|Jurski|Indiana|Misija|Gremo mi|Vaiana|Zootropolis|Ledeno kraljestvo|Ježek Sonic|Spider-Man|Maščevalci|Gospodar prstanov|Dune|Karate Kid)/;
+/* naslov članka na Wikipediji, kadar ga stran ne najde sama */
+const WIKI=window.WIKI||{};
+const $=i=>document.getElementById(i),all=(q,f)=>document.querySelectorAll(q).forEach(f),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const clean=s=>s.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,''),rid=()=>Math.random().toString(36).slice(2,10);
+const fresh=()=>({v:'home',room:'',host:0,f:[0,0,0,1],name:'',me:null,P:{},sent:{},go:0,luck:-1,next:'',t:0});
+let S=fresh(),D=[],busy=false,qrOn=false;
+
+const genres=m=>GN.slice(1).filter((_,i)=>m>>i&1);
+const pool=f=>{const g=genres(f[0]).map(x=>x[0]),l=LN[f[1]][0];return FILMS.map((_,i)=>i).filter(i=>{const m=FILMS[i];return(!g.length||g.some(c=>m[4].includes(c)))&&(!l||m[3]&&m[3]<=l)&&(!f[2]||m[5])})};
+/* koda sobe: 6 bitov zvrsti, 2 dolžina, 1 otroci, 2 število, 14 naključno */
+const mkRoom=f=>{let n=f[0]|f[1]<<6|f[2]<<8|f[3]<<9|(crypto.getRandomValues(new Uint16Array(1))[0]&16383)<<11,s='';for(let i=0;i<5;i++){s+=AB[n&31];n>>=5}return s};
+const rdRoom=r=>{if(!/^[A-HJ-NP-Z2-9]{5}$/.test(r))return null;let n=0;for(let i=4;i>=0;i--)n=n<<5|AB.indexOf(r[i]);const f=[n&63,n>>6&3,n>>8&1,n>>9&3];return LN[f[1]]&&CN[f[3]]&&pool(f).length>=5?f:null};
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(),16777619);h^=h>>>15;h=Math.imul(h,2246822519);return(h^h>>>13)>>>0};
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function deck(room){const f=rdRoom(room),p=pool(f),r=rng(hash(room));for(let i=p.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+  const seen={},a=[],b=[];for(const i of p){const k=(FILMS[i][0].match(SERIES)||[i])[0];(seen[k]?b:a).push(i);seen[k]=1}return a.concat(b).slice(0,CN[f[3]][0])}
+/* glasovi: en bit na film, 5 bitov veto, ostalo kontrola */
+const bits=n=>{const c=Math.ceil((n+10)/5);return[c,c*5-n-5]},chk=(room,v,k)=>BigInt(hash(room+':'+v.toString(36))&(1<<k)-1);
+function enc(room,votes,veto){const n=votes.length,[c,k]=bits(n);let v=BigInt(veto+1)<<BigInt(n);votes.forEach((x,i)=>{if(x)v|=1n<<BigInt(i)});v|=chk(room,v,k)<<BigInt(n+5);let s='';for(let i=0;i<c;i++){s+=AB[Number(v&31n)];v>>=5n}return s}
+function dec(room,s,n){const[c,k]=bits(n);if(typeof s!=='string'||s.length!==c)return null;let v=0n;for(let i=c-1;i>=0;i--){const x=AB.indexOf(s[i]);if(x<0)return null;v=v<<5n|BigInt(x)}
+  const body=v&(1n<<BigInt(n+5))-1n;if(v>>BigInt(n+5)!==chk(room,body,k))return null;const veto=Number(body>>BigInt(n))-1;return veto>=n?null:{votes:Array.from({length:n},(_,i)=>Number(body>>BigInt(i)&1n)),veto}}
+
+/* povezava */
+let net=null;
+const sha=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+const b64=u=>btoa(String.fromCharCode(...u)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt());
+const online=()=>!!net&&net.cs.some(c=>c.connected);
+async function connect(){const room=S.room,N=net={cs:[],q:Promise.resolve()};if(!window.mqtt||!crypto.subtle)return showNet();
+  const[k,t]=await Promise.all([sha('k|'+VER+room),sha('t|'+VER+room)]);if(net!==N)return;
+  N.key=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt']);if(net!==N)return;
+  N.top='kbg/'+[...t.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  for(const u of BROKERS){const c=mqtt.connect(u,{protocolVersion:MV,clean:true,reconnectPeriod:3000,connectTimeout:8000,clientId:'kbg'+rid()+rid()});N.cs.push(c);
+    c.on('connect',()=>{c.subscribe(N.top+'/#',{qos:1});for(const k in S.sent)if(net===N)send(N,k,S.sent[k],[c]);showNet()});
+    c.on('close',showNet);c.on('error',()=>{});
+    c.on('message',async(tp,pl)=>{const key=tp.slice(N.top.length+1);let o=null;if(pl.length)try{const u=un64(pl.toString());o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},N.key,u.slice(12))))}catch{return}if(net===N)recv(key,o)})}
+  showNet()}
+function send(N,key,o,cs){N.q=N.q.then(async()=>{let p='';if(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},N.key,new TextEncoder().encode(JSON.stringify(o)))),u=new Uint8Array(12+c.length);u.set(iv);u.set(c,12);p=b64(u)}
+  for(const c of cs||N.cs)if(c.connected)c.publish(N.top+'/'+key,p,{qos:1,retain:true,...(MV===5&&o?{properties:{messageExpiryInterval:43200}}:{})})}).catch(()=>{})}
+function drop(){const N=net;net=null;if(N)N.q.then(()=>N.cs.forEach(c=>c.end()))}
+function pub(key,o){if(o)o.t=Date.now();S.sent[key]=o;if(net&&net.key)send(net,key,o);recv(key,o,1)}
+function recv(key,o,own){if(!S.room)return;
+  if(key.startsWith('p/')){const id=key.slice(2);if(!/^[a-z0-9]{4,12}$/.test(id))return;
+    if(!o){if(!own&&S.me&&S.me.id===id)return;delete S.P[id];if(!own)delete S.sent[key]}
+    else if(!S.P[id]||!(S.P[id].t>o.t)){if(Object.keys(S.P).length>40&&!S.P[id])return;S.P[id]={n:String(o.n||'Gost').slice(0,20),k:Math.min(D.length,o.k|0),c:dec(S.room,o.c,D.length)?o.c:'',t:+o.t||0}}}
+  else if(key==='s'&&o){S.go=1;if(S.v==='lobby'&&S.me){S.v='vote';return draw()}}
+  else if(key==='r'&&o&&D[o.i]!==undefined)S.luck=o.i;
+  else if(key==='n'&&o&&rdRoom(o.r)&&o.r!==S.room)S.next=o.r;
+  live();save()}
+function showNet(){const e=$('net');e.hidden=!S.room;e.className=online()?'on':'';e.textContent=online()?'Povezano v živo':'Povezujem …';if(S.v==='done')$('off').hidden=online()}
+addEventListener('visibilitychange',()=>{if(!document.hidden&&net)net.cs.forEach(c=>c.connected||c.reconnect())});
+
+/* slike z Wikipedije */
+const IMG={};
+async function posters(list){for(let a=0;a<list.length;a+=16){const part=list.slice(a,a+16).filter(i=>!(i in IMG)),want={};if(!part.length)continue;
+  for(const i of part){const m=FILMS[i],T=WIKI[m[1]||m[0]]||m[1]||m[0];want[i]=WIKI[m[1]||m[0]]?[T]:[`${T} (${m[2]} film)`,`${T} (film)`,T]}
+  try{const r=await(await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=480&pilicense=any&pilimit=50&maxage=86400&origin=*&titles='+encodeURIComponent(Object.values(want).flat().join('|')))).json(),q=r.query||{},to={},pg={};
+    for(const x of[...(q.normalized||[]),...(q.redirects||[])])to[x.from]=x.to;for(const p of q.pages||[])pg[p.title]=p;
+    for(const i of part){IMG[i]='';for(let t of want[i]){for(let n=0;n<4&&to[t]&&!pg[t];n++)t=to[t];const p=pg[t],d=p&&p.description||'',y=/\b(19|20)\d\d\b/.exec(d);
+      if(p&&p.thumbnail&&(WIKI[FILMS[i][1]||FILMS[i][0]]||/film|movie/i.test(d)&&!/series|franchise/i.test(d)&&(!y||Math.abs(y[0]-FILMS[i][2])<2))){IMG[i]=p.thumbnail.source;break}}}
+  }catch{}
+  all('.ph[data-i]',e=>{const i=e.dataset.i;if(IMG[i]&&!e.querySelector('img'))e.insertAdjacentHTML('beforeend',pic(i))})}}
+const pic=i=>IMG[i]?`<img src="${esc(IMG[i])}" alt="" draggable="false">`:'';
+const ph=i=>`<div class="ph" data-i="${i}">${art(i)}${pic(i)}</div>`;
+addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
+
+const PAL=[['#19b5a5','#0b6e75','#ffe08a'],['#ff8a3d','#d9481c','#fff1c9'],['#5a4fcf','#2f2580','#ffc6e0'],['#f25f8b','#b32658','#ffe3b0'],['#2f8fe0','#12508f','#ffe27a'],['#7dbb42','#3c7a2a','#fff3b8']];
+function art(i){const r=rng(hash(FILMS[i][0])),[a,b,c]=PAL[Math.floor(r()*6)],x=140+r()*120;let s='';for(let j=0;j<12;j++){const t=j*Math.PI/6;s+=`<path d="M${x} 170L${x+600*Math.cos(t)} ${170+600*Math.sin(t)}L${x+600*Math.cos(t+.26)} ${170+600*Math.sin(t+.26)}Z" fill="${b}"/>`}
+  return`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="300" fill="${a}"/>${s}<circle cx="${x}" cy="170" r="56" fill="${c}"/></svg>`}
+const imdb=m=>`<a class="im" href="${m[6]?`https://www.imdb.com/title/tt${m[6]}/`:`https://www.imdb.com/find/?s=tt&q=${encodeURIComponent((m[1]||m[0])+' '+m[2])}`}" target="_blank" rel="noopener" draggable="false">IMDb${m[7]?' '+m[7].replace('.',','):''}</a>`;
+const meta=m=>[m[2],m[3]?m[3]+' min':'',[...m[4]].map(c=>({a:'animirani',k:'komedija',p:'akcija',f:'fantazija/ZF',t:'triler/drama',s:'slovenski'})[c]).join(', ')].filter(Boolean).join(' · ');
+const title=m=>`<h2>${esc(m[0])}</h2>${m[1]?`<span>${esc(m[1])}</span>`:''}<span class="meta">${meta(m)}</span>`;
+
+{let s='',r=rng(8);const pc=(x,y,q)=>{for(const[a,b,z]of[[-.5,.1,.62],[.5,.15,.6],[0,-.45,.66],[0,.4,.55]])s+=`<circle cx="${x+a*q}" cy="${y+b*q}" r="${z*q}" fill="#fff"/>`;s+=`<circle cx="${x+q*.1}" cy="${y+q*.12}" r="${q*.3}" fill="#ffd23f"/>`};
+ pc(40,22,11);pc(150,14,12);pc(98,34,13);for(let y=62;y<112;y+=17)for(let x=34;x<172;x+=24)if(y>66||x>50&&x<150)pc(x+r()*8,y+r()*6,15);
+ const X=(t,y)=>20+(y-105)*.14+t*(160-(y-105)*.28);for(let j=0;j<7;j++)s+=`<path d="M${X(j/7,105)} 105L${X((j+1)/7,105)} 105L${X((j+1)/7,250)} 250L${X(j/7,250)} 250Z" fill="${j%2?'#fff':'#e8203f'}"/>`;
+ $('popcorn').innerHTML=s+'<ellipse cx="100" cy="182" rx="50" ry="27" fill="#ffd23f"/><text x="100" y="192" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="27" fill="#3a0410">FILM</text>'}
+
+/* začetek */
+const opts=(id,l,t)=>$(id).innerHTML=l.map((o,i)=>`<label><input type="${t}" name="${id}" id="${id}${i}" value="${i}"><span>${o[1]}</span></label>`).join('');
+opts('fg',GN,'checkbox');opts('fl',LN,'radio');opts('fk',KN,'radio');opts('fc',CN,'radio');
+function form(){GN.forEach((_,i)=>$('fg'+i).checked=i?!!(S.f[0]>>i-1&1):!S.f[0]);['fl','fk','fc'].forEach((i,k)=>$(i+S.f[k+1]).checked=true);
+  const n=pool(S.f).length,c=CN[S.f[3]][0];$('pool').textContent=n<5?'Za to kombinacijo je premalo filmov. Izberi še kakšno zvrst ali daljši film.':n<c?`Ustreza samo ${n} filmov, zato boste ocenili vse.`:`Izbiramo med ${n} filmi.`;$('go').disabled=n<5}
+$('make').onchange=e=>{const t=e.target,i=+t.value;if(t.name==='fg'){S.f[0]=i?S.f[0]^1<<i-1:0;if(S.f[0]===63)S.f[0]=0}else S.f[{fl:1,fk:2,fc:3}[t.name]]=i;form();save()};
+$('make').onsubmit=e=>{e.preventDefault();enter(mkRoom(S.f),1)};
+const go=v=>{S.v=v;draw()};
+$('bnew').onclick=()=>go('create');$('bjoin').onclick=()=>{go('join');$('jcode').focus()};all('.home',b=>b.onclick=()=>go('home'));
+$('jf').onsubmit=e=>{e.preventDefault();const r=clean($('jcode').value);if(rdRoom(r)){$('jerr').textContent='';$('jcode').value='';enter(r)}else $('jerr').textContent='Te sobe ni. Koda ima 5 znakov, preveri jo še enkrat.'};
+function enter(r,host,name){drop();S={...fresh(),f:rdRoom(r),name:name||S.name,room:r,host:host?1:0,v:'lobby',t:Date.now()};qrOn=!!host;D=deck(r);const h='#soba-'+r.toLowerCase();if(location.hash!==h)location.hash=h;connect();posters(D);if(name)join(name);draw()}
+function leave(){for(const k in S.sent)if(k.startsWith('p/')&&!(S.P[k.slice(2)]||{}).c)pub(k,null);drop();const n=S.name,f=S.f;S={...fresh(),name:n,f};if(location.hash)history.replaceState(null,'',location.pathname);draw()}
+all('.leave',b=>b.onclick=leave);
+
+/* soba */
+const say=()=>pub('p/'+S.me.id,{n:S.me.n,k:S.me.votes.length,c:S.me.votes.length===D.length?enc(S.room,S.me.votes,S.me.veto):''});
+function join(n){S.name=n;S.me={id:rid(),n,votes:[],veto:-1};say();if(S.go)S.v='vote'}
+$('nm').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim();if(n){join(n);draw()}};
+$('start').onclick=()=>pub('s',{});$('showqr').onclick=()=>{qrOn=!qrOn;drawLobby()};
+function drawLobby(){const f=S.f,j=!!S.me;$('lh').textContent=j?'Čakamo prijatelje':S.host?'Soba je odprta':'Vstopi v sobo '+S.room;
+  $('lsum').textContent=[D.length+' filmov',f[0]?genres(f[0]).map(g=>g[1]).join(', '):'vse po malem',LN[f[1]][0]?LN[f[1]][1].toLowerCase():'',f[2]?'primerno za otroke':''].filter(Boolean).join(' · ');
+  $('rc').textContent=S.room;$('qr').hidden=!qrOn;$('showqr').textContent=qrOn?'Skrij QR kodo':'Pokaži QR kodo';$('nm').hidden=j;$('wait').hidden=!j;if(!j)$('name').value=S.name;
+  try{const q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#soba-'+S.room.toLowerCase());q.make();$('qrimg').innerHTML=q.createSvgTag({scalable:true,margin:8})}catch{$('qrimg').textContent=''}}
+
+/* vse, kar se spreminja v živo */
+function live(){const P=Object.entries(S.P).sort((a,b)=>a[1].n.localeCompare(b[1].n,'sl')||(a[0]<b[0]?-1:1)),fin=P.filter(p=>p[1].c);
+  if(S.v==='lobby'){$('lp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}${S.me&&S.me.id===i?' (ti)':''}</span></li>`).join('')}
+  if(S.v==='vote')$('others').textContent=P.length>1?`V sobi: ${P.length}, končali: ${fin.length}`:'Veto imaš en sam: film zagotovo izloči.';
+  if(S.v==='done'){$('dp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}</span>${p.c?'<span>končano</span>':`<span>${p.k} od ${D.length} <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button></span>`}</li>`).join('');$('follow').hidden=!S.next;$('again').hidden=!!S.next;result(P,fin)}}
+$('dp').onclick=e=>{const b=e.target.closest('button');if(b)pub('p/'+b.dataset.i,null)};
+
+/* glasovanje */
+const card=(i,next)=>{const m=FILMS[i];return`<article class="film${next?' next':''}"><div class="stamp y">JA</div><div class="stamp n">NE</div>${ph(i)}<div class="txt">${title(m)}<p>${esc(m[9])}</p>${m[8]?`<p class="cast"><b>${m[4].includes('a')?'Glasovi v izvirniku':'Igrajo'}:</b> ${esc(m[8])}</p>`:''}${imdb(m)}</div></article>`};
+function drawVote(){const i=S.me.votes.length,n=D.length;$('who').textContent=S.me.n;$('cnt').textContent=`${i+1} od ${n}`;$('prog').style.width=i/n*100+'%';$('undo').disabled=!i;$('veto').disabled=S.me.veto>=0;
+  $('deck').innerHTML=(i+1<n?card(D[i+1],1):'')+card(D[i]);drag($('deck').lastElementChild)}
+function drag(el){let x0=null,dx=0,on=false;const[y,n]=el.querySelectorAll('.stamp');
+  el.onpointerdown=e=>{if(busy||e.button)return;x0=e.clientX;dx=0;on=false;el.classList.remove('back')};
+  el.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;if(!on&&Math.abs(dx)>8){on=true;el.setPointerCapture(e.pointerId)}if(on){el.style.transform=`translateX(${dx}px) rotate(${dx/22}deg)`;y.style.opacity=Math.max(0,Math.min(1,dx/90));n.style.opacity=Math.max(0,Math.min(1,-dx/90))}};
+  const end=()=>{if(x0===null)return;x0=null;if(on&&Math.abs(dx)>90)cast(dx>0?1:0);else{el.classList.add('back');el.style.transform='';y.style.opacity=n.style.opacity=0}};
+  el.onpointerup=end;el.onpointercancel=()=>{dx=0;end()};el.addEventListener('click',e=>{if(on)e.preventDefault()},true);el.ondragstart=()=>false}
+function cast(v,veto){if(busy||S.v!=='vote')return;busy=true;const el=$('deck').lastElementChild;el.classList.add('back');el.style.transform=`translateX(${v?130:-130}%) rotate(${v?18:-18}deg)`;
+  if(veto)S.me.veto=S.me.votes.length;S.me.votes.push(v);say();
+  setTimeout(()=>{busy=false;if(S.v!=='vote')return;if(S.me.votes.length>=D.length)S.v='done';draw()},190)}
+$('yes').onclick=()=>cast(1);$('no').onclick=()=>cast(0);$('veto').onclick=()=>{if(S.me.veto<0)cast(0,1)};
+$('undo').onclick=()=>{if(busy||!S.me.votes.length)return;S.me.votes.pop();if(S.me.veto===S.me.votes.length)S.me.veto=-1;say();draw()};
+addEventListener('keydown',e=>{if(S.v==='vote'&&e.key==='ArrowRight')cast(1);if(S.v==='vote'&&e.key==='ArrowLeft')cast(0)});
+
+/* rezultat */
+const hit=(h,n,w)=>{const m=FILMS[D[h.i]];return`<article class="hit${w?' win':''}">${ph(D[h.i])}<div class="txt">${title(m)}<b>Za: ${h.n} od ${n}</b>${imdb(m)}</div></article>`};
+function result(P,fin){const V=fin.map(p=>dec(S.room,p[1].c,D.length)),R=$('res'),w=P.filter(p=>!p[1].c).map(p=>esc(p[1].n));
+  const wait=w.length?`<p>Čakamo še: ${w.join(', ')}</p>`:'';
+  if(V.length<2){R.innerHTML=`<h2>Končano!</h2>${wait||'<p>Ko bo glasoval še kdo v sobi, se tu pokaže skupni film.</p>'}`;return}
+  const t=D.map((_,i)=>({i,n:V.reduce((s,v)=>s+v.votes[i],0),x:V.some(v=>v.veto===i)})).filter(h=>!h.x&&h.n).sort((a,b)=>b.n-a.n||a.i-b.i),all=t.filter(h=>h.n===V.length),list=all.length?all:t.slice(0,3);
+  if(!t.length){R.innerHTML='<h2>Nobenega skupnega filma</h2><p>Poskusite nov krog z drugimi filmi.</p>'+wait;return}
+  R.innerHTML=`<h2>${w.length?'Trenutno vodi':all.length===1?'Imamo film!':all.length?'Vsem je všeč več filmov':'Popolnega ujemanja ni, najbližje je'}</h2>${wait}${list.length>1&&!w.length?'<button id="rand">Naj odloči naključje</button>':''}`+list.map(h=>hit(h,V.length,!w.length&&(list.length===1||h.i===S.luck))).join('');
+  if($('rand'))$('rand').onclick=()=>{let i;do i=list[Math.floor(Math.random()*list.length)].i;while(i===S.luck);pub('r',{i});const e=R.querySelector('.win');if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}}
+$('off').onsubmit=e=>{e.preventDefault();const c=clean($('ocode').value);if(!dec(S.room,c,D.length)){$('oerr').textContent='Koda se ne ujema s to sobo, preveri jo še enkrat.';return}$('oerr').textContent='';pub('p/'+rid(),{n:$('oname').value.trim()||'Gost',k:D.length,c});$('oname').value=$('ocode').value=''};
+$('pass').onclick=()=>{S.me=null;S.name='';S.v='lobby';draw();$('name').focus()};
+$('again').onclick=()=>{const r=mkRoom(S.f),n=S.name;pub('n',{r});enter(r,1,n)};$('follow').onclick=()=>enter(S.next,0,S.name);
+
+let shown='';
+function draw(){for(const v of['home','create','join','lobby','vote','done'])$(v).hidden=S.v!==v;
+  if(S.v==='create')form();if(S.v==='lobby')drawLobby();if(S.v==='vote')drawVote();if(S.v==='done')$('mycode').textContent=S.me?enc(S.room,S.me.votes,S.me.veto):'';
+  live();showNet();if(shown!==S.v){scrollTo(0,0);shown=S.v}save()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+const fromHash=()=>{const m=/^#soba-([a-z0-9]{5})$/i.exec(location.hash),r=m?m[1].toUpperCase():'';return r&&rdRoom(r)?r:''};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.P){if(o.room&&rdRoom(o.room)&&Date.now()-o.t<432e5)S={...S,...o};else S={...S,name:o.name||'',f:o.f||S.f}}}catch{}
+{const r=fromHash();if(r&&r!==S.room)enter(r);else if(S.room){D=deck(S.room);qrOn=!!S.host;if(S.v==='vote'&&!S.me)S.v='lobby';connect();posters(D);draw()}else{if(!/^(home|create|join)$/.test(S.v))S.v='home';draw()}}
+addEventListener('hashchange',()=>{const r=fromHash();if(r&&r!==S.room)enter(r)});
+}
