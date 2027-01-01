@@ -54,7 +54,7 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
 .im{justify-self:start;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:9px;background:var(--pop);color:var(--ink);font-weight:800;text-decoration:none}
 .stamp{z-index:2;position:absolute;top:22px;font:400 38px/1 Anton,Impact,sans-serif;padding:9px 14px 11px;border-radius:10px;opacity:0;color:#fff}
 .stamp.y{left:18px;background:#0b7a4b;transform:rotate(-9deg)}.stamp.n{right:18px;background:var(--ink);transform:rotate(9deg)}
-.acts{display:grid;grid-template-columns:1fr auto 1fr;gap:10px}#no{background:var(--ink);color:#fff}#veto{background:#fff}
+.acts{display:grid;grid-template-columns:1fr auto auto 1fr;gap:8px}.acts button{padding:12px 10px}#alfa{background:var(--deep);color:var(--pop);box-shadow:inset 0 0 0 2px var(--pop)}#no{background:var(--ink);color:#fff}#veto{background:#fff}#sugl{display:grid;gap:6px;margin-top:8px}#sugl:empty{display:none}#sugl button{background:var(--red);color:#fff;text-align:left;font-weight:600;min-height:46px}#sugl small{opacity:.8}#sugd{display:flex;justify-content:space-between;align-items:center;gap:12px}li small{display:block;font-weight:400;font-size:14px}.by{font-weight:800;color:#8c0a22}#tab .by{color:var(--pop)}
 #res{display:grid;gap:12px}
 .hit{background:#fff;color:var(--ink);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:112px minmax(0,1fr);min-height:168px}
 .hit .ph img{object-fit:cover}.hit h2{font-size:23px}.hit.win{outline:6px solid var(--pop)}
@@ -98,8 +98,8 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
   </form>
   <div class="panel" id="wait">
     <b>V sobi</b><ul id="lp"></ul>
-    <button id="start">Začni za vse</button>
-    <p class="small">Ko nekdo pritisne gumb, začnete vsi hkrati. Kdor zamudi, se lahko še vedno pridruži.</p>
+    <form id="sugf"><label for="sug">Dodaj svoj film (če želiš)</label><input id="sug" maxlength="60" autocomplete="off" placeholder="Poišči ali vpiši naslov"><div id="sugl"></div></form><div id="sugd" hidden><span>Tvoj predlog: <b id="sugt"></b></span><button type="button" class="link" id="sugx">Spremeni</button></div><button id="start">Začni za vse</button>
+    <p class="small">Predloge dodajte pred začetkom. Vsak ima en <b>veto</b>, ki film izloči, in eno <b>ALFO</b>, ki šteje dva glasova.</p>
   </div>
   <button class="link" id="showqr">Pokaži QR kodo</button>
   <button class="link leave">Zapusti sobo</button>
@@ -108,7 +108,7 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
   <div class="top"><span id="who"></span><span id="cnt"></span></div>
   <div class="bar"><i id="prog"></i></div>
   <div id="deck"></div>
-  <div class="acts"><button id="no">Ne</button><button id="veto">Veto</button><button id="yes">Ja</button></div>
+  <div class="acts"><button id="no">Ne</button><button id="veto">Veto</button><button id="alfa">ALFA</button><button id="yes">Ja</button></div>
   <div class="top"><button class="link" id="undo">Nazaj</button><span class="small" id="others" style="text-align:right"></span></div>
 </section>
 <section id="done" hidden>
@@ -118,7 +118,7 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
   <form class="panel" id="off" hidden>
     <p>Ni povezave, zato glasove prenesite s kodami. Tvoja koda: <b class="code" id="mycode"></b></p>
     <div><label for="oname">Ime prijatelja</label><input id="oname" maxlength="20" autocomplete="off"></div>
-    <div><label for="ocode">Njegova koda</label><input id="ocode" class="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <div><label for="ocode">Njegova koda</label><input id="ocode" class="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
     <p class="err" id="oerr" role="alert"></p><button>Dodaj glas</button>
   </form>
   <button id="follow" hidden>Pridruži se novemu krogu</button>
@@ -130,5 +130,5 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script src="filmi.js?v=2"></script><script src="filmi2.js?v=1"></script><script src="filmi3.js?v=1"></script>
-<script src="soba.js?v=5"></script>
+<script src="soba.js?v=6"></script>
 </body></html>
