@@ -156,17 +156,17 @@ $('dp').onclick=e=>{const b=e.target.closest('button');if(b)pub('p/'+b.dataset.i
 
 /* glasovanje */
 const card=(i,next)=>{const m=FILMS[i];return`<article class="film${next?' next':''}"><div class="stamp y">JA</div><div class="stamp n">NE</div>${ph(i)}<div class="txt">${title(m)}<p>${esc(m[9])}</p>${m[8]?`<p class="cast"><b>${m[4].includes('a')?'Glasovi v izvirniku':'Igrajo'}:</b> ${esc(m[8])}</p>`:''}${imdb(m)}</div></article>`};
-function drawVote(){const i=S.me.votes.length,n=D.length;$('who').textContent=S.me.n;$('cnt').textContent=`${i+1} od ${n}`;$('prog').style.width=i/n*100+'%';$('undo').disabled=!i;for(const[k,t,o]of[['veto',NV,'izloči film'],['alfa',NA,'šteje dvojno']]){const j=S.me[k];$(k).innerHTML=`${t}<small>${j<0?o:'zdaj: '+esc(FILMS[D[j]][0])}</small>`}
+function drawVote(){const i=S.me.votes.length,n=D.length;$('who').textContent=S.me.n;$('cnt').textContent=`${i+1} od ${n}`;$('prog').style.width=i/n*100+'%';$('undo').disabled=!i;for(const[k,t,o]of[['veto',NV,'izloči film'],['alfa',NA,'šteje dvojno']]){const j=S.me[k];$(k).disabled=j>=0;$(k).innerHTML=`${t}<small>${j<0?o+' (1×)':'porabljeno: '+esc(FILMS[D[j]][0])}</small>`}
   $('deck').innerHTML=(i+1<n?card(D[i+1],1):'')+card(D[i]);drag($('deck').lastElementChild)}
 function drag(el){let x0=null,dx=0,on=false;const[y,n]=el.querySelectorAll('.stamp');
   el.onpointerdown=e=>{if(busy||e.button)return;x0=e.clientX;dx=0;on=false;el.classList.remove('back')};
   el.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;if(!on&&Math.abs(dx)>8){on=true;el.setPointerCapture(e.pointerId)}if(on){el.style.transform=`translateX(${dx}px) rotate(${dx/22}deg)`;y.style.opacity=Math.max(0,Math.min(1,dx/90));n.style.opacity=Math.max(0,Math.min(1,-dx/90))}};
   const end=()=>{if(x0===null)return;x0=null;if(on&&Math.abs(dx)>90)cast(dx>0?1:0);else{el.classList.add('back');el.style.transform='';y.style.opacity=n.style.opacity=0}};
   el.onpointerup=end;el.onpointercancel=()=>{dx=0;end()};el.addEventListener('click',e=>{if(on)e.preventDefault()},true);el.ondragstart=()=>false}
-function cast(v,veto,alfa){if(busy||S.v!=='vote')return;busy=true;const el=$('deck').lastElementChild;el.classList.add('back');el.style.transform=`translateX(${v?130:-130}%) rotate(${v?18:-18}deg)`;
+function cast(v,veto,alfa){if(busy||S.v!=='vote'||veto&&S.me.veto>=0||alfa&&S.me.alfa>=0)return;busy=true;const el=$('deck').lastElementChild;el.classList.add('back');el.style.transform=`translateX(${v?130:-130}%) rotate(${v?18:-18}deg)`;
   if(veto)S.me.veto=S.me.votes.length;if(alfa)S.me.alfa=S.me.votes.length;S.me.votes.push(v);say();
   setTimeout(()=>{busy=false;if(S.v!=='vote')return;if(S.me.votes.length>=D.length)S.v='done';draw()},190)}
-$('yes').onclick=()=>cast(1);$('no').onclick=()=>cast(0);/* vsak ima po enega; klik pri drugem filmu ga prestavi, prejšnji film obdrži navaden Ne ali Ja */$('veto').onclick=()=>cast(0,1);$('alfa').onclick=()=>cast(1,0,1);
+$('yes').onclick=()=>cast(1);$('no').onclick=()=>cast(0);/* vsak ima po enega na krog; nazaj se sprosti samo z gumbom Nazaj */$('veto').onclick=()=>cast(0,1);$('alfa').onclick=()=>cast(1,0,1);
 $('undo').onclick=()=>{if(busy||!S.me.votes.length)return;S.me.votes.pop();if(S.me.veto===S.me.votes.length)S.me.veto=-1;if(S.me.alfa===S.me.votes.length)S.me.alfa=-1;say();draw()};
 addEventListener('keydown',e=>{if(S.v==='vote'&&e.key==='ArrowRight')cast(1);if(S.v==='vote'&&e.key==='ArrowLeft')cast(0)});
 
