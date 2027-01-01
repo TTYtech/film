@@ -151,7 +151,7 @@ function live(){const P=Object.entries(S.P).sort((a,b)=>a[1].n.localeCompare(b[1
     $('lp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}${S.me&&S.me.id===i?' (ti)':''}</span><span>${p.r?'✓ pripravljen':'še izbira'}${S.host&&!p.r&&S.me&&S.me.id!==i?` <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button>`:''}</span></li>`).join('');
     $('startn').textContent=`Predlogov: ${N}. `+(w.length?'Čakamo še: '+w.map(p=>p[1].n).join(', ')+'.':P.length<2?'V sobi si samo ti, počakaj še prijatelje.':'Vsi ste pripravljeni, lahko začnete.')}
   if(S.v==='vote')$('others').textContent=P.length>1?`V sobi: ${P.length}, končali: ${fin.length}`:'';
-  if(S.v==='done'){$('dp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}</span>${ok(p)?'<span>končano</span>':`<span>${Math.min(p.k,D.length)} od ${D.length} <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button></span>`}</li>`).join('');$('follow').hidden=!S.next;$('again').hidden=!!S.next;result(P,fin)}}
+  if(S.v==='done'){$('dp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}</span>${ok(p)?'<span>končano</span>':`<span>${Math.min(p.k,D.length)} od ${D.length} <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button></span>`}</li>`).join('');$('follow').hidden=!S.next;$('again').hidden=!!S.next;result(P,fin)}const h=S.v==='done'&&document.querySelector('#res .win .ph');if(typeof NAP==='object')NAP.pokazi(h&&FILMS[h.dataset.i])}
 $('dp').onclick=e=>{const b=e.target.closest('button');if(b)pub('p/'+b.dataset.i,null)};
 
 /* glasovanje */
@@ -177,7 +177,7 @@ const gl=n=>n+' '+(n%100===1?'glas':n%100===2?'glasova':n%100===3||n%100===4?'gl
   if(V.length<2){R.innerHTML=`<h2>Končano!</h2>${wait||'<p>Ko bo glasoval še kdo v sobi, se tu pokaže skupni film.</p>'}`;return}
   const t=tally(V).filter(h=>!h.x&&h.n),list=t.filter(h=>h.n===t[0].n&&h.y===t[0].y);
   if(!t.length){R.innerHTML='<h2>Nobenega skupnega filma</h2><p>Poskusite nov krog z drugimi filmi.</p>'+wait;return}
-  R.innerHTML=`<h2>${w.length?'Trenutno vodi':list.length===1?'Imamo film!':'Izenačeno!'}</h2>${wait}${list.length>1&&!w.length?'<button id="rand">Naj odloči naključje</button>':''}`+list.map(h=>hit(h,V.length,!w.length&&(list.length===1||h.i===S.luck))).join('');
+  const Z=!w.length&&list.find(h=>h.i===S.luck);R.innerHTML=`<h2>${w.length?'Trenutno vodi':list.length===1?'Imamo film!':Z?'Naključje je izbralo!':'Izenačeno!'}</h2>${wait}${list.length>1&&!w.length?`<button id="rand"${Z?' class="dark"':''}>${Z?'Izberi še enkrat':'Naj odloči naključje'}</button>`:''}`+(Z?[Z]:list).map(h=>hit(h,V.length,!w.length&&(list.length===1||h.i===S.luck))).join('');
   if($('rand'))$('rand').onclick=()=>{let i;do i=list[Math.floor(Math.random()*list.length)].i;while(i===S.luck);pub('r',{i});const e=R.querySelector('.win');if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}}
 $('off').onsubmit=e=>{e.preventDefault();const c=clean($('ocode').value);if(!dec(S.room,c,D.length)){$('oerr').textContent='Koda se ne ujema s to sobo, preveri jo še enkrat.';return}$('oerr').textContent='';pub('p/'+rid(),{n:$('oname').value.trim()||'Gost',k:D.length,c});$('oname').value=$('ocode').value=''};
 $('pass').onclick=()=>{S.me=null;S.name='';S.v='lobby';draw();$('name').focus()};
