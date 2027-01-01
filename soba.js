@@ -1,16 +1,16 @@
 {
 /* Soba v živo: telefoni si prek javnih posrednikov (MQTT in ntfy.sh) izmenjujejo šifrirana sporočila; ključ je koda sobe. */
 const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MV=window.MV||5,NTFY=window.NTFY||'https://ntfy.sh/';
-const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-5',VER='5';
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-6',VER='6';
 const GN=[['','Vse po malem'],['a','Animirani'],['k','Komedija'],['p','Akcija in pustolovščina'],['f','Fantazija in ZF'],['t','Triler in drama'],['s','Slovenski']];
-const LN=[[0,'Ni pomembno'],[100,'Do 100 min'],[130,'Do 130 min']],KN=[[0,'Odrasli'],[1,'Tudi otroci']],CN=[[12,'12'],[20,'20'],[30,'30']],MN=[[0,'<b>Naši filmi</b> Vsak predlaga svoje, potem jih ocenite vsi.'],[1,'<b>Top 200 po oceni</b> Najbolje ocenjeni filmi vseh zvrsti.'],[2,'<b>Top 200 komedij</b> Najbolje ocenjene komedije.'],[3,'<b>Po zvrsteh</b> Sami izberete eno ali več zvrsti.']],MAX=5,NV='O ne, tega pa ne',NA='Ja ja, tega ja';
+const Y1=[0,1960,1970,1980,1990,2000,2005,2010,2015,2018,2020,2022,2023,2024,2025,2026],Y2=[0,1969,1979,1989,1999,2004,2009,2014,2017,2019,2021,2022,2023,2024,2025],CN=[[12,'12'],[20,'20'],[30,'30']],MN=[[1,'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.1.8-5.300 4.800 1.500 7.100L12 17.700 5.700 21.300l1.500-7.100L1.900 9.400 9 8.600z"/></svg>Po oceni'],[3,'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM2.600 5.900l17.800-3.700.7 3.300L3.300 9.200z"/></svg>Po zvrsti']],MAX=5,NV='O ne, tega pa ne',NA='Ja ja, tega ja';
 /* iz iste serije pride v izbor najprej en sam film */
 const SERIES=/^(Kung Fu Panda|Avtomobili|Shrek|Obuti maček|Kako izuriti|Ledena doba|Madagaskar|Svet igrač|Neverjetni|Vrvež|Jaz, baraba|Sam doma|Harry Potter|Paddington|Jumanji|Nazaj v prihodnost|Jurski|Indiana|Misija|Gremo mi|Vaiana|Zootropolis|Ledeno kraljestvo|Ježek Sonic|Spider-Man|Maščevalci|Gospodar prstanov|Dune|Karate Kid|Boter|Vojna zvezd|Ubila bom Billa|Iztrebljevalec|Hobit|Pred (?:son|pol)|Tri barve|Deadpool|Gola pištola|The Naked Gun|Beetlejuice|Sherlock Holmes|Hudičevka|Gladiator|Osmi potnik|Blade Runner|Terminator)/;
 /* naslov članka na Wikipediji, kadar ga stran ne najde sama */
 const WIKI=window.WIKI||{};
 const $=i=>document.getElementById(i),all=(q,f)=>document.querySelectorAll(q).forEach(f),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const clean=s=>s.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,''),rid=()=>Math.random().toString(36).slice(2,10);
-const fresh=()=>({v:'home',room:'',host:0,f:[0,0,0,1,0],name:'',me:null,P:{},sent:{},go:0,luck:-1,next:'',t:0,nt:{},x:[],g:0});
+const fresh=()=>({v:'home',room:'',host:0,f:[0,0,0,1,1],name:'',me:null,P:{},sent:{},go:0,luck:-1,next:'',t:0,nt:{},x:[],g:0});
 let S=fresh(),D=[],busy=false,qrOn=false;
 
 const genres=m=>GN.slice(1).filter((_,i)=>m>>i&1);
@@ -19,17 +19,17 @@ const NF=FILMS.length,BY=new Map(),low=s=>s.toLowerCase().normalize('NFD').repla
 /* predlog je #številka filma s seznama, ~članek na Wikipediji ali prosto besedilo */
 const add=(t,w,d)=>{const m=[t,'',0,0,'',0,'','','',d];m.w=w;return FILMS.push(m)-1};let RK=new Map();
 const find=t=>{if(/^#\d+$/.test(t)&&+t.slice(1)<NF)return+t.slice(1);if(t[0]==='~'){const w=t.slice(1),i=FILMS.findIndex(m=>m.w===w);return i<0?add(w.replace(/ \([^)]*\)$/,''),w,''):i}const q=low(t),i=FILMS.findIndex(m=>low(m[0])===q);return i<0?add(t,'','Predlog iz sobe. Kaj več o njem najdeš na IMDb.'):i};
-function setD(){BY.clear();for(const t of S.x)BY.set(find(t),1);D=[...BY.keys(),...deck(S.room).filter(i=>!BY.has(i))].slice(0,60);RK=new Map(S.f[4]%3?top(S.f[4]===2).map((i,k)=>[i,k+1]):[])}
-/* lestvica: 200 najbolje ocenjenih; pri komedijah brez risank */
-const top=k=>FILMS.map((_,i)=>i).filter(i=>{const m=FILMS[i];return i<NF&&m[7]&&(!k||m[4].includes('k')&&!m[4].includes('a'))}).sort((a,b)=>FILMS[b][7]-FILMS[a][7]||a-b).slice(0,200);
-const pool=f=>{if(f[4]<3)return f[4]?top(f[4]===2):[];const g=genres(f[0]).map(x=>x[0]),l=LN[f[1]][0];return FILMS.map((_,i)=>i).filter(i=>{const m=FILMS[i];return i<NF&&(!g.length||g.some(c=>m[4].includes(c)))&&(!l||m[3]&&m[3]<=l)&&(!f[2]||m[5])})};
-/* koda sobe: 6 bitov zvrsti, 2 dolžina, 1 otroci, 2 število, 2 način, 12 naključno */
-const mkRoom=f=>{if(f[4]<3)f=[0,0,0,f[4]?f[3]:0,f[4]];let n=f[0]|f[1]<<6|f[2]<<8|f[3]<<9|f[4]<<11|(crypto.getRandomValues(new Uint16Array(1))[0]&4095)<<13,s='';for(let i=0;i<5;i++){s+=AB[n&31];n>>=5}return s};
-const rdRoom=r=>{if(!/^[A-HJ-NP-Z2-9]{5}$/.test(r))return null;let n=0;for(let i=4;i>=0;i--)n=n<<5|AB.indexOf(r[i]);const f=[n&63,n>>6&3,n>>8&1,n>>9&3,n>>11&3];return LN[f[1]]&&CN[f[3]]&&(f[4]>2?pool(f).length>=5:!(n&(f[4]?511:2047)))?f:null};
+function setD(){BY.clear();for(const t of S.x)BY.set(find(t),1);D=[...BY.keys(),...deck(S.room).filter(i=>!BY.has(i))].slice(0,60);RK=new Map(pool(S.f).filter(i=>FILMS[i][7]).map((i,k)=>[i,k+1]))}
+/* lestvica: do 200 najbolje ocenjenih, po zvrsti in letu izdaje */
+const pool=f=>{const g=genres(f[0]).map(x=>x[0]),a=Y1[f[1]],b=Y2[f[2]]||9999;return FILMS.map((_,i)=>i).filter(i=>{const m=FILMS[i];return i<NF&&m[2]>=a&&m[2]<=b&&(f[4]===3?g.some(c=>m[4].includes(c)):m[7])}).sort((a,b)=>FILMS[b][7]-FILMS[a][7]||a-b).slice(0,200)};
+const yrs=f=>f[1]&&f[2]?(Y1[f[1]]===Y2[f[2]]?'leto '+Y1[f[1]]:Y1[f[1]]+'–'+Y2[f[2]]):f[1]?'od '+Y1[f[1]]:f[2]?'do '+Y2[f[2]]:'';
+/* koda sobe (30 bitov): 6 zvrsti, 2 število, 1 način, 4 leto od, 4 leto do, 13 naključno */
+const mkRoom=f=>{let n=(f[4]===3?f[0]|256:0)|f[3]<<6|f[1]<<9|f[2]<<13|(crypto.getRandomValues(new Uint16Array(1))[0]&8191)<<17,s='';for(let i=0;i<6;i++){s+=AB[n&31];n>>=5}return s};
+const rdRoom=r=>{if(!/^[A-HJ-NP-Z2-9]{6}$/.test(r))return null;let n=0;for(let i=5;i>=0;i--)n=n<<5|AB.indexOf(r[i]);const f=[n&63,n>>9&15,n>>13&15,n>>6&3,n>>8&1?3:1];return CN[f[3]]&&(f[4]>2)===f[0]>0&&f[2]<Y2.length&&pool(f).length>=5?f:null};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(),16777619);h^=h>>>15;h=Math.imul(h,2246822519);return(h^h>>>13)>>>0};
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-function deck(room){const f=rdRoom(room),p=pool(f),o=f[4]%3?[...p]:0,r=rng(hash(room));for(let i=p.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
-  const seen={},a=[],b=[];for(const i of p){const k=(FILMS[i][0].match(SERIES)||[i])[0];(seen[k]?b:a).push(i);seen[k]=1}/* risanke: brez izbrane zvrsti Animirani največ petina izbora, z otroki polovica */const L=a.concat(b),n=CN[f[3]][0],an=i=>FILMS[i][4].includes('a'),y=L.filter(i=>!an(i));let c=f[0]&1?n:Math.max(Math.floor(n*(f[2]?.5:.2)),n-y.length);const R=L.filter(i=>!an(i)||c-->0).slice(0,n);return o?R.sort((a,b)=>o.indexOf(a)-o.indexOf(b)):R}
+function deck(room){const f=rdRoom(room),p=pool(f),o=[...p],r=rng(hash(room));for(let i=p.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+  const seen={},a=[],b=[];for(const i of p){const k=(FILMS[i][0].match(SERIES)||[i])[0];(seen[k]?b:a).push(i);seen[k]=1}/* risanke: brez izbrane zvrsti Animirani največ petina izbora */const L=a.concat(b),n=CN[f[3]][0],an=i=>FILMS[i][4].includes('a'),y=L.filter(i=>!an(i));let c=f[0]&1?n:Math.max(Math.floor(n*(.2)),n-y.length);const R=L.filter(i=>!an(i)||c-->0).slice(0,n);return R.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
 /* glasovi: en bit na film, 6 bitov veto, 6 bitov ALFA, ostalo kontrola */
 const bits=n=>{const c=Math.ceil((n+17)/5);return[c,c*5-n-12]},chk=(room,v,k)=>BigInt(hash(room+':'+v.toString(36))&(1<<k)-1);
 function enc(room,{votes,veto,alfa}){const n=votes.length,[c,k]=bits(n);let v=BigInt(veto+1|alfa+1<<6)<<BigInt(n);votes.forEach((x,i)=>{if(x)v|=1n<<BigInt(i)});v|=chk(room,v,k)<<BigInt(n+12);let s='';for(let i=0;i<c;i++){s+=AB[Number(v&31n)];v>>=5n}return s}
@@ -96,7 +96,7 @@ function art(i){const r=rng(hash(FILMS[i][0])),[a,b,c]=PAL[Math.floor(r()*6)],x=
   return`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="300" fill="${a}"/>${s}<circle cx="${x}" cy="170" r="56" fill="${c}"/></svg>`}
 const imdb=m=>`<a class="im" href="${m[6]?`https://www.imdb.com/title/tt${m[6]}/`:`https://www.imdb.com/find/?s=tt&q=${encodeURIComponent((m[1]||m[0])+(m[2]?' '+m[2]:''))}`}" target="_blank" rel="noopener" draggable="false">IMDb${m[7]?' '+m[7].replace('.',','):''}</a>`;
 const meta=m=>[m[2],m[3]?m[3]+' min':'',[...m[4]].map(c=>({a:'animirani',k:'komedija',p:'akcija',f:'fantazija/ZF',t:'triler/drama',s:'slovenski'})[c]).join(', ')].filter(Boolean).join(' · ');
-const by=m=>{const i=FILMS.indexOf(m),r=RK.get(i),t=[BY.has(i)&&S.f[4]?'Predlog iz sobe':'',r?r+'. mesto na lestvici':''].filter(Boolean).join(' · ');return t?`<span class="by">${t}</span>`:''};
+const by=m=>{const i=FILMS.indexOf(m),r=RK.get(i),t=[BY.has(i)?'Predlog iz sobe':'',r?r+'. mesto na lestvici':''].filter(Boolean).join(' · ');return t?`<span class="by">${t}</span>`:''};
 const title=m=>`<h2>${esc(m[0])}</h2>${by(m)}${m[1]?`<span>${esc(m[1])}</span>`:''}<span class="meta">${meta(m)}</span>`;
 
 {let s='',r=rng(8);const pc=(x,y,q)=>{for(const[a,b,z]of[[-.5,.1,.62],[.5,.15,.6],[0,-.45,.66],[0,.4,.55]])s+=`<circle cx="${x+a*q}" cy="${y+b*q}" r="${z*q}" fill="#fff"/>`;s+=`<circle cx="${x+q*.1}" cy="${y+q*.12}" r="${q*.3}" fill="#ffd23f"/>`};
@@ -106,15 +106,15 @@ const title=m=>`<h2>${esc(m[0])}</h2>${by(m)}${m[1]?`<span>${esc(m[1])}</span>`:
 
 /* začetek */
 const opts=(id,l,t)=>$(id).innerHTML=l.map((o,i)=>`<label><input type="${t}" name="${id}" id="${id}${i}" value="${i}"><span>${o[1]}</span></label>`).join('');
-opts('fg',GN,'checkbox');opts('fk',KN,'radio');opts('fc',CN,'radio');opts('fm',MN,'radio');
-function form(){const f=S.f,w=f[4];GN.forEach((_,i)=>$('fg'+i).checked=i?!!(f[0]>>i-1&1):!f[0]);f[1]=0;['fk','fc','fm'].forEach((i,k)=>$(i+f[k+2]).checked=true);$('fil').hidden=w<3;$('fcw').hidden=!w;$('lst').hidden=!(w%3);
-  if(w%3)$('lstl').innerHTML=top(w===2).map((i,k)=>`<li><span>${k+1}. ${esc(FILMS[i][0])}<small>${FILMS[i][1]?esc(FILMS[i][1])+' · ':''}${FILMS[i][2]}</small></span><span>${FILMS[i][7].replace('.',',')}</span></li>`).join('');
-  const n=pool(f).length,c=CN[f[3]][0];$('pool').textContent=!w?`Ko se vsi zberete v sobi, vsak predlaga do ${MAX} filmov ali pa nobenega. Predlogi so anonimni.`:w<3?`Z lestvice izžrebamo ${c} filmov. Tudi tu lahko vsak doda svoje.`:n<5?'Za to kombinacijo je premalo filmov. Izberi še kakšno zvrst.':n<c?`Ustreza samo ${n} filmov, zato boste ocenili vse.`:`Izbiramo med ${n} filmi.`;$('go').disabled=w>2&&n<5}
-$('make').onchange=e=>{const t=e.target,i=+t.value;if(t.name==='fg'){S.f[0]=i?S.f[0]^1<<i-1:0;if(S.f[0]===63)S.f[0]=0}else S.f[{fk:2,fc:3,fm:4}[t.name]]=i;form();save()};
+opts('fg',GN,'checkbox');opts('fc',CN,'radio');opts('fm',MN,'radio');
+$('y1').innerHTML=Y1.map((y,i)=>`<option value="${i}">${y||'vsa leta'}</option>`).join('');$('y2').innerHTML=Y2.map((y,i)=>`<option value="${i}">${y||'danes'}</option>`).join('');function form(){const f=S.f,z=f[4]===3,no=z&&!f[0],l=no?[]:pool(f),n=l.length,y=yrs(f);GN.forEach((_,i)=>$('fg'+i).checked=i?!!(f[0]>>i-1&1):false);$('fc'+f[3]).checked=$('fm'+(z?1:0)).checked=true;$('y1').value=f[1];$('y2').value=f[2];$('fil').hidden=!z;$('lst').hidden=no||n<5;
+  $('lstl').innerHTML=l.map((i,k)=>`<li><span>${k+1}. ${esc(FILMS[i][0])}<small>${FILMS[i][1]?esc(FILMS[i][1])+' · ':''}${FILMS[i][2]}</small></span><span>${FILMS[i][7].replace('.',',')}</span></li>`).join('');
+  $('pool').textContent=no?'Izberi eno ali več zvrsti.':n<5?'Za to izbiro je premalo filmov. Razširi leta ali dodaj zvrst.':n<=CN[f[3]][0]?`Ustreza ${n} filmov, zato boste ocenili vse.`:`Izžrebamo jih med ${n} najbolje ocenjenimi${y?' ('+y+')':''}.`;$('go').disabled=no||n<5}
+$('make').onchange=e=>{const t=e.target,i=+t.value;if(t.name==='fg')S.f[0]^=1<<i-1;else if(t.name==='fm')S.f[4]=i?3:1;else if(t.id==='y1')S.f[1]=i;else if(t.id==='y2')S.f[2]=i;else S.f[3]=i;form();save()};
 $('make').onsubmit=e=>{e.preventDefault();enter(mkRoom(S.f),1)};
 const go=v=>{S.v=v;draw()};
 $('bnew').onclick=()=>go('create');$('bjoin').onclick=()=>{go('join');$('jcode').focus()};all('.home',b=>b.onclick=()=>go('home'));
-$('jf').onsubmit=e=>{e.preventDefault();const r=clean($('jcode').value);if(rdRoom(r)){$('jerr').textContent='';$('jcode').value='';enter(r)}else $('jerr').textContent='Te sobe ni. Koda ima 5 znakov, preveri jo še enkrat.'};
+$('jf').onsubmit=e=>{e.preventDefault();const r=clean($('jcode').value);if(rdRoom(r)){$('jerr').textContent='';$('jcode').value='';enter(r)}else $('jerr').textContent='Te sobe ni. Koda ima 6 znakov, preveri jo še enkrat.'};
 function enter(r,host,name){drop();S={...fresh(),f:rdRoom(r),name:name||S.name,room:r,host:host?1:0,v:'lobby',t:Date.now()};qrOn=!!host;setD();const h='#soba-'+r.toLowerCase();if(location.hash!==h)location.hash=h;connect();posters(D);if(name)join(name);draw()}
 function leave(){for(const k in S.sent)if(k.startsWith('p/')&&!(S.P[k.slice(2)]||{}).c)pub(k,null);drop();const n=S.name,f=S.f;S={...fresh(),name:n,f};if(location.hash)history.replaceState(null,'',location.pathname);draw()}
 all('.leave',b=>b.onclick=leave);
@@ -141,15 +141,15 @@ $('sugf').onsubmit=e=>{e.preventDefault();$('sug').blur()};$('nope').onclick=$('
 $('lp').onclick=e=>{const b=e.target.closest('button');if(b)pub('p/'+b.dataset.i,null)};
 $('showqr').onclick=()=>{qrOn=!qrOn;drawLobby()};
 function drawLobby(){const f=S.f,j=!!S.me;$('lh').textContent=j?'Čakamo prijatelje':S.host?'Soba je odprta':'Vstopi v sobo '+S.room;
-  $('lsum').textContent=(f[4]<3?[['Naši filmi','Top 200 po oceni','Top 200 komedij'][f[4]],f[4]?D.length+' filmov':'vsak predlaga do '+MAX]:[D.length+' filmov',f[0]?genres(f[0]).map(g=>g[1]).join(', '):'vse po malem',LN[f[1]][0]?LN[f[1]][1].toLowerCase():'',f[2]?'primerno za otroke':'']).filter(Boolean).join(' · ');
+  $('lsum').textContent=[D.length+' filmov',f[4]===3?genres(f[0]).map(g=>g[1]).join(', '):'po oceni',yrs(f)].filter(Boolean).join(' · ');
   $('rc').textContent=S.room;$('qr').hidden=!qrOn;$('showqr').textContent=qrOn?'Skrij QR kodo':'Pokaži QR kodo';$('nm').hidden=j;$('wait').hidden=$('crew').hidden=!j;sugDraw();if(!j)$('name').value=S.name;
   try{const q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#soba-'+S.room.toLowerCase());q.make();$('qrimg').innerHTML=q.createSvgTag({scalable:true,margin:8})}catch{$('qrimg').textContent=''}}
 
 /* vse, kar se spreminja v živo */
 function live(){const P=Object.entries(S.P).sort((a,b)=>a[1].n.localeCompare(b[1].n,'sl')||(a[0]<b[0]?-1:1)),fin=S.go?P.filter(p=>p[1].c&&dec(S.room,p[1].c,D.length)):[],ok=p=>fin.some(f=>f[1]===p);
-  if(S.v==='lobby'){const w=P.filter(p=>!p[1].r),N=new Set(P.flatMap(p=>p[1].a)).size,few=!S.f[4]&&N<2;$('start').disabled=!P.length||!!w.length||few;
+  if(S.v==='lobby'){const w=P.filter(p=>!p[1].r),N=new Set(P.flatMap(p=>p[1].a)).size;$('start').disabled=!P.length||!!w.length;
     $('lp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}${S.me&&S.me.id===i?' (ti)':''}</span><span>${p.r?'✓ pripravljen':'še izbira'}${S.host&&!p.r&&S.me&&S.me.id!==i?` <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button>`:''}</span></li>`).join('');
-    $('startn').textContent=`Predlogov: ${N}. `+(w.length?'Čakamo še: '+w.map(p=>p[1].n).join(', ')+'.':few?'Za začetek potrebujete vsaj dva filma.':P.length<2?'V sobi si samo ti, počakaj še prijatelje.':'Vsi ste pripravljeni, lahko začnete.')}
+    $('startn').textContent=`Predlogov: ${N}. `+(w.length?'Čakamo še: '+w.map(p=>p[1].n).join(', ')+'.':P.length<2?'V sobi si samo ti, počakaj še prijatelje.':'Vsi ste pripravljeni, lahko začnete.')}
   if(S.v==='vote')$('others').textContent=P.length>1?`V sobi: ${P.length}, končali: ${fin.length}`:'';
   if(S.v==='done'){$('dp').innerHTML=P.map(([i,p])=>`<li><span>${esc(p.n)}</span>${ok(p)?'<span>končano</span>':`<span>${Math.min(p.k,D.length)} od ${D.length} <button class="link" data-i="${i}" aria-label="Odstrani: ${esc(p.n)}">Odstrani</button></span>`}</li>`).join('');$('follow').hidden=!S.next;$('again').hidden=!!S.next;result(P,fin)}}
 $('dp').onclick=e=>{const b=e.target.closest('button');if(b)pub('p/'+b.dataset.i,null)};
@@ -188,7 +188,7 @@ function draw(){for(const v of['home','create','join','lobby','vote','done'])$(v
   if(S.v==='create')form();if(S.v==='lobby')drawLobby();if(S.v==='vote')drawVote();if(S.v==='done')$('mycode').textContent=S.me?enc(S.room,S.me):'';
   live();showNet();if(shown!==S.v){scrollTo(0,0);shown=S.v}save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,nt:{}}))}catch{}}
-const fromHash=()=>{const m=/^#soba-([a-z0-9]{5})$/i.exec(location.hash),r=m?m[1].toUpperCase():'';return r&&rdRoom(r)?r:''};
+const fromHash=()=>{const m=/^#soba-([a-z0-9]{6})$/i.exec(location.hash),r=m?m[1].toUpperCase():'';return r&&rdRoom(r)?r:''};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.P){if(o.room&&rdRoom(o.room)&&Date.now()-o.t<432e5)S={...S,...o};else S={...S,name:o.name||'',f:o.f||S.f}}}catch{}
 /* naslov strani z dodatkom #seznam pokaže vse filme in slike */
 if(location.hash==='#seznam'){const L=FILMS.map((_,i)=>i);document.querySelector('main').innerHTML='<h2 id="sz"></h2><div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))">'+L.map(i=>`<div class="small">${ph(i).replace('class="ph"','class="ph" style="height:124px"')}${esc(FILMS[i][0])}</div>`).join('')+'</div>';
