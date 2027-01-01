@@ -1,6 +1,6 @@
 {
-/* Soba v živo: telefoni si prek dveh javnih posrednikov MQTT izmenjujejo šifrirana sporočila; ključ je koda sobe. */
-const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MV=window.MV||5;
+/* Soba v živo: telefoni si prek javnih posrednikov (MQTT in ntfy.sh) izmenjujejo šifrirana sporočila; ključ je koda sobe. */
+const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MV=window.MV||5,NTFY=window.NTFY||'https://ntfy.sh/';
 const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KEY='kaj-bomo-gledali-2',VER='2';
 const GN=[['','Vse po malem'],['a','Animirani'],['k','Komedija'],['p','Akcija in pustolovščina'],['f','Fantazija in ZF'],['t','Triler in drama'],['s','Slovenski']];
 const LN=[[0,'Ni pomembno'],[100,'Do 100 min'],[130,'Do 130 min']],KN=[[0,'Odrasli'],[1,'Tudi otroci']],CN=[[12,'12'],[20,'20'],[30,'30']];
@@ -10,7 +10,7 @@ const SERIES=/^(Kung Fu Panda|Avtomobili|Shrek|Obuti maček|Kako izuriti|Ledena 
 const WIKI=window.WIKI||{};
 const $=i=>document.getElementById(i),all=(q,f)=>document.querySelectorAll(q).forEach(f),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const clean=s=>s.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,''),rid=()=>Math.random().toString(36).slice(2,10);
-const fresh=()=>({v:'home',room:'',host:0,f:[0,0,0,1],name:'',me:null,P:{},sent:{},go:0,luck:-1,next:'',t:0});
+const fresh=()=>({v:'home',room:'',host:0,f:[0,0,0,1],name:'',me:null,P:{},sent:{},go:0,luck:-1,next:'',t:0,nt:{}});
 let S=fresh(),D=[],busy=false,qrOn=false;
 
 const genres=m=>GN.slice(1).filter((_,i)=>m>>i&1);
@@ -32,20 +32,29 @@ function dec(room,s,n){const[c,k]=bits(n);if(typeof s!=='string'||s.length!==c)r
 let net=null;
 const sha=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const b64=u=>btoa(String.fromCharCode(...u)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt());
-const online=()=>!!net&&net.cs.some(c=>c.connected);
-async function connect(){const room=S.room,N=net={cs:[],q:Promise.resolve()};if(!window.mqtt||!crypto.subtle)return showNet();
+const online=()=>!!net&&(net.cs.some(c=>c.connected)||!!net.es&&net.es.readyState===1);
+async function seal(N,o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},N.key,new TextEncoder().encode(JSON.stringify(o)))),u=new Uint8Array(12+c.length);u.set(iv);u.set(c,12);return b64(u)}
+async function unseal(N,s){const u=un64(s);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},N.key,u.slice(12))))}
+async function connect(){const room=S.room,N=net={cs:[],q:Promise.resolve(),iq:Promise.resolve()};showNet();if(!crypto.subtle)return;
   const[k,t]=await Promise.all([sha('k|'+VER+room),sha('t|'+VER+room)]);if(net!==N)return;
   N.key=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt']);if(net!==N)return;
   N.top='kbg/'+[...t.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('');
-  for(const u of BROKERS){const c=mqtt.connect(u,{protocolVersion:MV,clean:true,reconnectPeriod:3000,connectTimeout:8000,clientId:'kbg'+rid()+rid()});N.cs.push(c);
+  listen(N);if(window.mqtt)for(const u of BROKERS){const c=mqtt.connect(u,{protocolVersion:MV,clean:true,reconnectPeriod:3000,connectTimeout:8000,clientId:'kbg'+rid()+rid()});N.cs.push(c);
     c.on('connect',()=>{c.subscribe(N.top+'/#',{qos:1});for(const k in S.sent)if(net===N)send(N,k,S.sent[k],[c]);showNet()});
     c.on('close',showNet);c.on('error',()=>{});
-    c.on('message',async(tp,pl)=>{const key=tp.slice(N.top.length+1);let o=null;if(pl.length)try{const u=un64(pl.toString());o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},N.key,u.slice(12))))}catch{return}if(net===N)recv(key,o)})}
+    c.on('message',async(tp,pl)=>{const key=tp.slice(N.top.length+1);let o=null;if(pl.length)try{o=await unseal(N,pl.toString())}catch{return}if(net===N)recv(key,o)})}
   showNet()}
-function send(N,key,o,cs){N.q=N.q.then(async()=>{let p='';if(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},N.key,new TextEncoder().encode(JSON.stringify(o)))),u=new Uint8Array(12+c.length);u.set(iv);u.set(c,12);p=b64(u)}
+function send(N,key,o,cs){N.q=N.q.then(async()=>{const p=o?await seal(N,o):'';
   for(const c of cs||N.cs)if(c.connected)c.publish(N.top+'/'+key,p,{qos:1,retain:true,...(MV===5&&o?{properties:{messageExpiryInterval:43200}}:{})})}).catch(()=>{})}
-function drop(){const N=net;net=null;if(N)N.q.then(()=>N.cs.forEach(c=>c.end()))}
-function pub(key,o){if(o)o.t=Date.now();S.sent[key]=o;if(net&&net.key)send(net,key,o);recv(key,o,1)}
+/* druga pot, prek običajnih spletnih vrat; zaradi omejitev storitve pošlje napredek samo na vsakih 5 filmov */
+function listen(N){const e=N.es=new EventSource(NTFY+N.top.replace('/','')+'/sse?since=all');
+  e.onopen=()=>{if(net===N)for(const k in S.sent)post(N,k,S.sent[k]);showNet()};e.onerror=showNet;
+  e.onmessage=m=>{N.iq=N.iq.then(async()=>{const s=JSON.parse(m.data).message,i=s.indexOf('|'),o=await unseal(N,s.slice(i+1));if(net===N)recv(s.slice(0,i),o.x?null:o)}).catch(()=>{})}}
+function post(N,key,o){const t=o?o.t:-1;if(S.nt[key]===t||o&&key[0]==='p'&&!o.c&&o.k%5)return;S.nt[key]=t;
+  N.q=N.q.then(async()=>{let ok=0;try{ok=(await fetch(NTFY+N.top.replace('/',''),{method:'POST',body:key+'|'+await seal(N,o||{x:1})})).ok}catch{}
+    if(!ok&&net===N){delete S.nt[key];setTimeout(()=>{if(net===N)post(N,key,S.sent[key])},6000)}})}
+function drop(){const N=net;net=null;if(N)N.q.then(()=>{N.cs.forEach(c=>c.end());if(N.es)N.es.close()})}
+function pub(key,o){if(o)o.t=Date.now();S.sent[key]=o;if(net&&net.key){send(net,key,o);post(net,key,o)}recv(key,o,1)}
 function recv(key,o,own){if(!S.room)return;
   if(key.startsWith('p/')){const id=key.slice(2);if(!/^[a-z0-9]{4,12}$/.test(id))return;
     if(!o){if(!own&&S.me&&S.me.id===id)return;delete S.P[id];if(!own)delete S.sent[key]}
@@ -150,6 +159,9 @@ function draw(){for(const v of['home','create','join','lobby','vote','done'])$(v
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
 const fromHash=()=>{const m=/^#soba-([a-z0-9]{5})$/i.exec(location.hash),r=m?m[1].toUpperCase():'';return r&&rdRoom(r)?r:''};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.P){if(o.room&&rdRoom(o.room)&&Date.now()-o.t<432e5)S={...S,...o};else S={...S,name:o.name||'',f:o.f||S.f}}}catch{}
-{const r=fromHash();if(r&&r!==S.room)enter(r);else if(S.room){D=deck(S.room);qrOn=!!S.host;if(S.v==='vote'&&!S.me)S.v='lobby';connect();posters(D);draw()}else{if(!/^(home|create|join)$/.test(S.v))S.v='home';draw()}}
+/* naslov strani z dodatkom #seznam pokaže vse filme in slike */
+if(location.hash==='#seznam'){const L=FILMS.map((_,i)=>i);document.querySelector('main').innerHTML='<h2 id="sz"></h2><div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))">'+L.map(i=>`<div class="small">${ph(i).replace('class="ph"','class="ph" style="height:124px"')}${esc(FILMS[i][0])}</div>`).join('')+'</div>';
+  posters(L).then(()=>{const x=L.filter(i=>!IMG[i]);$('sz').textContent=`${L.length} filmov, brez slike: ${x.length} (${x.map(i=>FILMS[i][1]||FILMS[i][0]).join('; ')})`})}
+else{const r=fromHash();if(r&&r!==S.room)enter(r);else if(S.room){D=deck(S.room);qrOn=!!S.host;if(S.v==='vote'&&!S.me)S.v='lobby';connect();posters(D);draw()}else{if(!/^(home|create|join)$/.test(S.v))S.v='home';draw()}}
 addEventListener('hashchange',()=>{const r=fromHash();if(r&&r!==S.room)enter(r)});
 }
