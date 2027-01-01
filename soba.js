@@ -32,7 +32,7 @@ function dec(room,s,n){const[c,k]=bits(n);if(typeof s!=='string'||s.length!==c)r
 let net=null;
 const sha=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const b64=u=>btoa(String.fromCharCode(...u)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt());
-const online=()=>!!net&&(net.cs.some(c=>c.connected)||!!net.es&&net.es.readyState===1);
+const online=()=>!!net&&(net.cs.some(c=>c.connected)||!!net.es&&net.es.readyState===1&&!net.bad);
 async function seal(N,o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},N.key,new TextEncoder().encode(JSON.stringify(o)))),u=new Uint8Array(12+c.length);u.set(iv);u.set(c,12);return b64(u)}
 async function unseal(N,s){const u=un64(s);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},N.key,u.slice(12))))}
 async function connect(){const room=S.room,N=net={cs:[],q:Promise.resolve(),iq:Promise.resolve()};showNet();if(!crypto.subtle)return;
@@ -51,7 +51,7 @@ function listen(N){const e=N.es=new EventSource(NTFY+N.top.replace('/','')+'/sse
   e.onopen=()=>{if(net===N)for(const k in S.sent)post(N,k,S.sent[k]);showNet()};e.onerror=showNet;
   e.onmessage=m=>{N.iq=N.iq.then(async()=>{const s=JSON.parse(m.data).message,i=s.indexOf('|'),o=await unseal(N,s.slice(i+1));if(net===N)recv(s.slice(0,i),o.x?null:o)}).catch(()=>{})}}
 function post(N,key,o){const t=o?o.t:-1;if(S.nt[key]===t||o&&key[0]==='p'&&!o.c&&o.k%5)return;S.nt[key]=t;
-  N.q=N.q.then(async()=>{let ok=0;try{ok=(await fetch(NTFY+N.top.replace('/',''),{method:'POST',body:key+'|'+await seal(N,o||{x:1})})).ok}catch{}
+  N.q=N.q.then(async()=>{let ok=0,st='mreža';try{const q=await fetch(NTFY+N.top.replace('/',''),{method:'POST',body:key+'|'+await seal(N,o||{x:1})});ok=q.ok;st=q.status}catch{}if(net===N){N.bad=ok?'':st;showNet()}
     if(!ok&&net===N){delete S.nt[key];setTimeout(()=>{if(net===N)post(N,key,S.sent[key])},6000)}})}
 function drop(){const N=net;net=null;if(N)N.q.then(()=>{N.cs.forEach(c=>c.end());if(N.es)N.es.close()})}
 function pub(key,o){if(o)o.t=Date.now();S.sent[key]=o;if(net&&net.key){send(net,key,o);post(net,key,o)}recv(key,o,1)}
@@ -63,7 +63,7 @@ function recv(key,o,own){if(!S.room)return;
   else if(key==='r'&&o&&D[o.i]!==undefined)S.luck=o.i;
   else if(key==='n'&&o&&rdRoom(o.r)&&o.r!==S.room)S.next=o.r;
   live();save()}
-function showNet(){const e=$('net');e.hidden=!S.room;e.className=online()?'on':'';e.textContent=online()?'Povezano v živo':'Povezujem …';if(S.v==='done')$('off').hidden=online()}
+function showNet(){const e=$('net');e.hidden=!S.room;e.className=online()?'on':'';e.textContent=online()?'Povezano v živo':net&&net.bad?`Sporočila ne gredo skozi (${net.bad}), poskušam znova …`:'Povezujem …';if(S.v==='done')$('off').hidden=online()}
 addEventListener('visibilitychange',()=>{if(!document.hidden&&net)net.cs.forEach(c=>c.connected||c.reconnect())});
 
 /* slike z Wikipedije */
@@ -141,8 +141,8 @@ addEventListener('keydown',e=>{if(S.v==='vote'&&e.key==='ArrowRight')cast(1);if(
 
 /* rezultat */
 const hit=(h,n,w)=>{const m=FILMS[D[h.i]];return`<article class="hit${w?' win':''}">${ph(D[h.i])}<div class="txt">${title(m)}<b>Za: ${h.n} od ${n}</b>${imdb(m)}</div></article>`};
-function result(P,fin){const V=fin.map(p=>dec(S.room,p[1].c,D.length)),R=$('res'),w=P.filter(p=>!p[1].c).map(p=>esc(p[1].n));
-  const wait=w.length?`<p>Čakamo še: ${w.join(', ')}</p>`:'';
+const gl=n=>n+' '+(n%100===1?'glas':n%100===2?'glasova':n%100===3||n%100===4?'glasovi':'glasov');let tabH='';/* vsi filmi kroga, od največ do najmanj glasov; film z vetom ostane na seznamu z oznako */function table(V){$('tabw').hidden=!V.length;if(!V.length)return;const h=D.map((k,i)=>({k,i,n:V.reduce((s,v)=>s+v.votes[i],0),x:V.some(v=>v.veto===i)})).sort((a,b)=>b.n-a.n||a.x-b.x||a.i-b.i).map(t=>{const m=FILMS[t.k];return`<li>${ph(t.k)}<div><b>${esc(m[0])}</b><span>${[m[2],m[3]?m[3]+' min':'',m[7]?'IMDb&nbsp;'+m[7].replace('.',','):''].filter(Boolean).join(' · ')}</span></div><strong>${gl(t.n)}${t.x?'<em>veto</em>':''}</strong></li>`}).join('');$('tabn').textContent=V.length===1?'Glasovala je 1 oseba.':`Končali so glasovanje: ${V.length}. Toliko glasov lahko film največ dobi.`;if(h!==tabH||!$('tab').firstChild)$('tab').innerHTML=tabH=h}function result(P,fin){const V=fin.map(p=>dec(S.room,p[1].c,D.length)),R=$('res'),w=P.filter(p=>!p[1].c).map(p=>esc(p[1].n));
+  table(V);const wait=w.length?`<p>Čakamo še: ${w.join(', ')}</p>`:'';
   if(V.length<2){R.innerHTML=`<h2>Končano!</h2>${wait||'<p>Ko bo glasoval še kdo v sobi, se tu pokaže skupni film.</p>'}`;return}
   const t=D.map((_,i)=>({i,n:V.reduce((s,v)=>s+v.votes[i],0),x:V.some(v=>v.veto===i)})).filter(h=>!h.x&&h.n).sort((a,b)=>b.n-a.n||a.i-b.i),all=t.filter(h=>h.n===V.length),list=all.length?all:t.slice(0,3);
   if(!t.length){R.innerHTML='<h2>Nobenega skupnega filma</h2><p>Poskusite nov krog z drugimi filmi.</p>'+wait;return}
