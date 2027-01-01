@@ -156,7 +156,7 @@ let shown='';
 function draw(){for(const v of['home','create','join','lobby','vote','done'])$(v).hidden=S.v!==v;
   if(S.v==='create')form();if(S.v==='lobby')drawLobby();if(S.v==='vote')drawVote();if(S.v==='done')$('mycode').textContent=S.me?enc(S.room,S.me.votes,S.me.veto):'';
   live();showNet();if(shown!==S.v){scrollTo(0,0);shown=S.v}save()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,nt:{}}))}catch{}}
 const fromHash=()=>{const m=/^#soba-([a-z0-9]{5})$/i.exec(location.hash),r=m?m[1].toUpperCase():'';return r&&rdRoom(r)?r:''};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.P){if(o.room&&rdRoom(o.room)&&Date.now()-o.t<432e5)S={...S,...o};else S={...S,name:o.name||'',f:o.f||S.f}}}catch{}
 /* naslov strani z dodatkom #seznam pokaže vse filme in slike */
