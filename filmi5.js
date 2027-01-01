@@ -167,7 +167,7 @@ Interesno območje|The Zone of Interest|2023|105|t|0||7.3|Christian Friedel, San
 Ječe in zmaji: Čast med tatovi|Dungeons & Dragons: Honor Among Thieves|2023|134|pfk|1||7.2|Chris Pine, Michelle Rodriguez, Hugh Grant|Druščina tatov gre po čarobni predmet in zraven reši kraljestvo.
 Deček in čaplja|The Boy and the Heron|2023|124|af|1||7.3|Soma Santoki, Masaki Suda|Deček po mamini smrti skupaj s skrivnostno čapljo vstopi v drug svet.
 Tetris||2023|118|t|0||7.4|Taron Egerton, Nikita Jefremov|Napeta zgodba o pravicah za najbolj znano igro na svetu.
-Mala morska deklica|The Little Mermaid (2023)|2023|135|f|1||7.2|Halle Bailey, Jonah Hauer-King, Melissa McCarthy|Igrana različica zgodbe o Ariel, ki se zaljubi v princa.
+Mala morska deklica (2023)|The Little Mermaid (2023)|2023|135|f|1||7.2|Halle Bailey, Jonah Hauer-King, Melissa McCarthy|Igrana različica zgodbe o Ariel, ki se zaljubi v princa.
 Talk to Me||2023|95|t|0||7.1|Sophie Wilde, Alexandra Jensen|Najstniki z ukleto roko kličejo duhove, dokler ne gredo predaleč.
 Saltburn||2023|131|kt|0||7.0|Barry Keoghan, Jacob Elordi, Rosamund Pike|Študent preživi poletje na posestvu bogatega sošolca.
 Nimona||2023|101|apf|1||7.5|Chloë Grace Moretz, Riz Ahmed|Po krivem obtoženemu vitezu pomaga najstnica, ki spreminja obliko.
