@@ -22,5 +22,5 @@ async function podatki(F){F=F.filter(m=>m.w&&!m.ok);
       m[0]=t;m[1]=low(t)===low(en)?'':en;m[2]=leto(p.description)||leto(p.title)||leto(d);m[9]=d;m.img=p.thumbnail?p.thumbnail.source:'';
       const q=(p.pageprops||{}).wikibase_item;if(!q)return;
       const g=async f=>{try{const r=await(await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity=${q}&property=${f}`)).json();return r.claims[f][0].mainsnak.datavalue.value}catch{return null}};
-      const[id,min]=await Promise.all([g('P345'),g('P2047')]);if(/^tt\d+$/.test(id||''))m[6]=id.slice(2);if(min&&/Q7727$/.test(min.unit))m[3]=Math.round(+min.amount)||0}))}}
+      const ig=async()=>{try{const u='https://www.wikidata.org/w/api.php?format=json&origin=*&action=',c=await(await fetch(`${u}wbgetclaims&entity=${q}&property=P161`)).json(),k=c.claims.P161.slice(0,4).map(x=>x.mainsnak.datavalue.value.id),e=(await(await fetch(`${u}wbgetentities&props=labels&languages=en|sl|mul&ids=${k.join('|')}`)).json()).entities;return k.map(i=>{const l=e[i].labels;return(l.sl||l.en||l.mul||{}).value}).filter(Boolean).join(', ')}catch{return''}};const[id,min,cast]=await Promise.all([g('P345'),g('P2047'),ig()]);m[8]=cast;if(/^tt\d+$/.test(id||''))m[6]=id.slice(2);if(min&&/Q7727$/.test(min.unit))m[3]=Math.round(+min.amount)||0}))}}
 return{najdi,podatki}})();
