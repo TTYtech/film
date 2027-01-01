@@ -44,7 +44,7 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
 #vote{gap:10px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
 .bar{height:6px;border-radius:3px;background:var(--deep);overflow:hidden}.bar i{display:block;height:100%;background:var(--pop);transition:width .2s}
-#deck{position:relative;height:calc(100svh - 215px);min-height:420px;max-height:640px}
+#deck{position:relative;height:calc(100svh - 285px);min-height:400px;max-height:640px}
 .film{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:#fff;color:var(--ink);display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform}
 .film.next{transform:scale(.95) translateY(14px);pointer-events:none}.film.back{transition:transform .22s}
 .ph{position:relative;overflow:hidden;background:#2a0a12}.ph svg,.ph img{position:absolute;inset:0;width:100%;height:100%}
@@ -54,7 +54,7 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
 .im{justify-self:start;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:9px;background:var(--pop);color:var(--ink);font-weight:800;text-decoration:none}
 .stamp{z-index:2;position:absolute;top:22px;font:400 38px/1 Anton,Impact,sans-serif;padding:9px 14px 11px;border-radius:10px;opacity:0;color:#fff}
 .stamp.y{left:18px;background:#0b7a4b;transform:rotate(-9deg)}.stamp.n{right:18px;background:var(--ink);transform:rotate(9deg)}
-.acts{display:grid;grid-template-columns:1fr auto auto 1fr;gap:8px}.acts button{padding:12px 10px}#alfa{background:var(--deep);color:var(--pop);box-shadow:inset 0 0 0 2px var(--pop)}#no{background:var(--ink);color:#fff}#veto{background:#fff}#sugl{display:grid;gap:6px;margin-top:8px}#sugl:empty{display:none}#sugl button{background:var(--red);color:#fff;text-align:left;font-weight:600;min-height:46px}#sugl small{opacity:.8}#sugd{display:flex;justify-content:space-between;align-items:center;gap:12px}li small{display:block;font-weight:400;font-size:14px}.by{font-weight:800;color:#8c0a22}#tab .by{color:var(--pop)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts button{padding:12px 10px}#alfa{background:var(--deep);color:var(--pop);box-shadow:inset 0 0 0 2px var(--pop)}#veto,#alfa{font-size:15px}.acts small{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}#fm{display:grid}#fm span{border-radius:12px;font-weight:400}#fm b{display:block;font-size:18px}#make .wrap{display:grid;gap:16px}#lst ul{max-height:50svh;overflow:auto;margin-top:8px}#nope{background:var(--red);color:#fff}#no{background:var(--ink);color:#fff}#veto{background:#fff}#sugl{display:grid;gap:6px;margin-top:8px}#sugl:empty{display:none}#sugl button{background:var(--red);color:#fff;text-align:left;font-weight:600;min-height:46px}#sugl small{opacity:.8}#sugd{display:flex;justify-content:space-between;align-items:center;gap:12px}li small{display:block;font-weight:400;font-size:14px}.by{font-weight:800;color:#8c0a22}#tab .by{color:var(--pop)}
 #res{display:grid;gap:12px}
 .hit{background:#fff;color:var(--ink);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:112px minmax(0,1fr);min-height:168px}
 .hit .ph img{object-fit:cover}.hit h2{font-size:23px}.hit.win{outline:6px solid var(--pop)}
@@ -65,16 +65,19 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
   <h1>Kaj bomo gledali?</h1>
   <button id="bnew">Ustvari sobo</button>
   <button id="bjoin" class="dark">Pridruži se</button>
-  <p class="small">Slike: <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Ocene IMDb so približne.</p>
+  <p class="small">Slike in iskanje: <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Ocene IMDb so približne.</p>
 </section>
 <section id="create" hidden>
-  <h2>Kaj vas zanima?</h2>
+  <h2>Iz česa izbirate?</h2>
   <form class="panel" id="make">
+    <div class="chips" id="fm" role="radiogroup" aria-label="Iz česa izbirate?"></div>
+    <div class="wrap" id="fil">
     <fieldset><legend>Zvrsti, lahko jih izbereš več</legend><div class="chips" id="fg"></div></fieldset>
-    <fieldset><legend>Najdaljša dolžina</legend><div class="chips" id="fl"></div></fieldset>
     <fieldset><legend>Kdo gleda?</legend><div class="chips" id="fk"></div></fieldset>
-    <fieldset><legend>Koliko filmov ocenjujete?</legend><div class="chips" id="fc"></div></fieldset>
+    </div>
+    <fieldset id="fcw"><legend>Koliko filmov ocenjujete?</legend><div class="chips" id="fc"></div></fieldset>
     <p id="pool" aria-live="polite"></p>
+    <details id="lst"><summary>Poglej lestvico</summary><ul id="lstl"></ul></details>
     <button id="go">Ustvari sobo</button>
   </form>
   <button class="link home">Nazaj</button>
@@ -97,9 +100,12 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
     <button>Vstopi v sobo</button>
   </form>
   <div class="panel" id="wait">
-    <b>V sobi</b><ul id="lp"></ul>
-    <form id="sugf"><label for="sug">Dodaj svoj film (če želiš)</label><input id="sug" maxlength="60" autocomplete="off" placeholder="Poišči ali vpiši naslov"><div id="sugl"></div></form><div id="sugd" hidden><span>Tvoj predlog: <b id="sugt"></b></span><button type="button" class="link" id="sugx">Spremeni</button></div><button id="start">Začni za vse</button>
-    <p class="small">Predloge dodajte pred začetkom. Vsak ima en <b>veto</b>, ki film izloči, in eno <b>ALFO</b>, ki šteje dva glasova.</p>
+    <form id="sugf"><label for="sug">Predlagaj film (anonimno)</label><input id="sug" maxlength="80" autocomplete="off" placeholder="Naslov, igralec ali vsebina"><div id="sugl"></div></form>
+    <div id="minet"><b>Tvoji predlogi</b><ul id="mine"></ul></div>
+    <button type="button" id="rdy">Pripravljen sem</button><button type="button" id="nope">Ne želim dati predloga, pripravljen sem</button>
+    <div id="rdyd" class="top"><b>✓ Pripravljen si</b><button type="button" class="link" id="sugx">Spremeni</button></div>
+  </div>
+  <div class="panel" id="crew"><b>V sobi</b><ul id="lp"></ul><p id="startn" aria-live="polite"></p><button id="start">Začni za vse</button>
   </div>
   <button class="link" id="showqr">Pokaži QR kodo</button>
   <button class="link leave">Zapusti sobo</button>
@@ -108,7 +114,7 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
   <div class="top"><span id="who"></span><span id="cnt"></span></div>
   <div class="bar"><i id="prog"></i></div>
   <div id="deck"></div>
-  <div class="acts"><button id="no">Ne</button><button id="veto">Veto</button><button id="alfa">ALFA</button><button id="yes">Ja</button></div>
+  <div class="acts"><button id="no">Ne</button><button id="yes">Ja</button><button id="veto"></button><button id="alfa"></button></div>
   <div class="top"><button class="link" id="undo">Nazaj</button><span class="small" id="others" style="text-align:right"></span></div>
 </section>
 <section id="done" hidden>
@@ -129,6 +135,6 @@ summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:fl
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
-<script src="filmi.js?v=2"></script><script src="filmi2.js?v=1"></script><script src="filmi3.js?v=1"></script>
-<script src="soba.js?v=6"></script>
+<script src="filmi.js?v=2"></script><script src="filmi2.js?v=1"></script><script src="filmi3.js?v=1"></script><script src="filmi4.js?v=2"></script>
+<script src="isci.js?v=2"></script><script src="soba.js?v=7"></script>
 </body></html>
