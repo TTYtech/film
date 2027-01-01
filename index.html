@@ -58,7 +58,7 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
 #res{display:grid;gap:12px}
 .hit{background:#fff;color:var(--ink);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:112px minmax(0,1fr);min-height:168px}
 .hit .ph img{object-fit:cover}.hit h2{font-size:23px}.hit.win{outline:6px solid var(--pop)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"+" / "";font-size:28px;line-height:1}[open]>summary::after{content:"–" / ""}#tabw{display:block}#tabn{margin:2px 0 12px}#tab li{padding:6px 12px 6px 6px}#tab .ph{width:46px;height:66px;flex:none;border-radius:6px}#tab .ph img{object-fit:cover}#tab div:not(.ph){flex:1;display:grid;line-height:1.25}#tab div span{font-weight:400;font-size:14px}#tab strong{text-align:right;white-space:nowrap}#tab em{display:block;font-style:normal;font-size:13px;font-weight:600}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
 <section id="home">
   <svg id="popcorn" viewBox="0 0 200 250" role="img" aria-label="Škatla pokovke"></svg>
@@ -112,7 +112,7 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
   <div class="top"><button class="link" id="undo">Nazaj</button><span class="small" id="others" style="text-align:right"></span></div>
 </section>
 <section id="done" hidden>
-  <div id="res" aria-live="polite"></div>
+  <div id="res" aria-live="polite"></div><details class="panel" id="tabw" hidden><summary>Vsi filmi po glasovih</summary><p class="small" id="tabn"></p><ul id="tab"></ul></details>
   <div class="panel"><b>V sobi</b><ul id="dp"></ul>
     <button class="dark" id="pass" style="background:var(--red)">Še nekdo glasuje na tem telefonu</button></div>
   <form class="panel" id="off" hidden>
@@ -130,5 +130,5 @@ li button{min-height:40px;padding:6px 10px;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script src="filmi.js?v=2"></script>
-<script src="soba.js?v=3"></script>
+<script src="soba.js?v=4"></script>
 </body></html>
