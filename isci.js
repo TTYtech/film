@@ -21,14 +21,14 @@ async function najdi(q){
   const V=x=>sc(x)||(x===T[0]?.5:0);return[...out,...T].map((x,i)=>[V(x),i,x]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).map(x=>x[2]).slice(0,10)}
 /* podatki s Cinemete: ocena IMDb vedno, drugo samo, če še manjka */
 const ZV=[[/Animation/,'a'],[/Comedy/,'k'],[/Action|Adventure/,'p'],[/Fantasy|Sci-Fi/,'f'],[/Thriller|Drama|Crime|Mystery|Horror/,'t']];
-const kraj=d=>{d=String(d||'').trim();return d.length>330?d.slice(0,330).replace(/\s\S*$/,'')+' …':d};
+const kraj=d=>{d=String(d||'').trim();if(d.length<1000)return d;const k=d.slice(0,1000),i=k.lastIndexOf('. ');return i>300?k.slice(0,i+1):k.replace(/\s\S*$/,'')+' …'};
 async function dopolni(m,id){const x=(await js(`${CM}meta/movie/${id}.json`)).meta;if(!x)return;m.ok=1;m[6]=id.slice(2);
   if(/^\d(\.\d)?$|^10(\.0)?$/.test(x.imdbRating||''))m[7]=x.imdbRating;m[2]=m[2]||leto(x.releaseInfo);m[3]=m[3]||parseInt(x.runtime)||0;
   if(!m[4]){const g=[].concat(x.genres||x.genre||[]).join();m[4]=ZV.filter(z=>z[0].test(g)).map(z=>z[1]).join('')}
   m[8]=m[8]||[].concat(x.cast||[]).slice(0,4).join(', ');m[9]=m[9]||kraj(x.description);m.img=m.img||(/^https:/.test(x.poster||'')?x.poster:'')}
 /* filmom z oznako w dopolni naslov, leto, dolžino, opis, sliko in povezavo na IMDb */
 async function podatki(F){F=F.filter(m=>m.w&&!m.ok);const I=F.filter(m=>m.w[0]==='^');F=F.filter(m=>m.w[0]!=='^');const imdb=Promise.all(I.map(m=>dopolni(m,m.w.slice(1))));
-  for(let i=0;i<F.length;i+=20){const part=F.slice(i,i+20),P=await api('en',{titles:part.map(m=>m.w).join('|'),prop:'description|extracts|pageprops|pageimages|langlinks',exintro:'1',explaintext:'1',exsentences:'3',exlimit:'20',lllang:'sl',lllimit:'50',pithumbsize:'480',pilicense:'any',pilimit:'50',ppprop:'wikibase_item'});
+  for(let i=0;i<F.length;i+=20){const part=F.slice(i,i+20),P=await api('en',{titles:part.map(m=>m.w).join('|'),prop:'description|extracts|pageprops|pageimages|langlinks',exintro:'1',explaintext:'1',exlimit:'20',lllang:'sl',lllimit:'50',pithumbsize:'480',pilicense:'any',pilimit:'50',ppprop:'wikibase_item'});
     await Promise.all(part.map(async m=>{const p=P.find(p=>p.title===m.w);if(!p||p.missing)return;m.ok=1;
       const en=gol(p.title),sl=(p.langlinks||[])[0],t=sl?gol(sl.title):en,d=kraj(p.extract);
       m[0]=t;m[1]=low(t)===low(en)?'':en;m[2]=leto(p.description)||leto(p.title)||leto(d);m[9]=d;m.img=p.thumbnail?p.thumbnail.source:'';
